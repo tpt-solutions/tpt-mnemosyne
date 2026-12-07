@@ -1,0 +1,15 @@
+[package]
+name = "tpt-mnemosyne-core"
+description = "Append-only, Merkle-sealed memory log for AI agents. Zero dependencies beyond tpt-mnemosyne-crypto, no_std."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+tpt-mnemosyne-crypto = { path = "../tpt-mnemosyne-crypto" }
+
+[lints]
+workspace = true

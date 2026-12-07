@@ -1,0 +1,15 @@
+[package]
+name = "tpt-mnemosyne-store"
+description = "File-backed, fsync-on-append persistence and torn-tail recovery for tpt-mnemosyne."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+tpt-mnemosyne-core = { path = "../tpt-mnemosyne-core" }
+
+[lints]
+workspace = true

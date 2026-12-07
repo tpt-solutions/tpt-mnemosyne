@@ -1,0 +1,22 @@
+# Rust build output
+target/
+
+# Cargo.lock is not committed (library workspace)
+Cargo.lock
+
+# Editors and OS files
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local environment and secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Claude Code local settings
+.claude/settings.local.json

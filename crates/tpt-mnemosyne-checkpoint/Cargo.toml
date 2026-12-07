@@ -1,0 +1,19 @@
+[package]
+name = "tpt-mnemosyne-checkpoint"
+description = "Ed25519-signed checkpoints that bind a tpt-mnemosyne log's size and root, plus audit export and import."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+tpt-mnemosyne-core = { path = "../tpt-mnemosyne-core" }
+tpt-mnemosyne-crypto = { path = "../tpt-mnemosyne-crypto" }
+tpt-primitives = { path = "../../../tpt-primitives/crates/tpt-primitives" }
+tpt-sign = { path = "../../../tpt-primitives/crates/tpt-sign" }
+serde = { version = "1", features = ["derive"] }
+
+[lints]
+workspace = true
