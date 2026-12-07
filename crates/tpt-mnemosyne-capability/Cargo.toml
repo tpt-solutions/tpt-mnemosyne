@@ -1,6 +1,9 @@
 [package]
 name = "tpt-mnemosyne-capability"
 description = "Signed, delegable capability tokens for tpt-mnemosyne: scoped read grants and a write guard over any store."
+readme = "README.md"
+keywords = ["capability-token", "ed25519", "delegation", "access-control", "authorization"]
+categories = ["security", "cryptography"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

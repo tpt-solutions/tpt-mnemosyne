@@ -1,6 +1,9 @@
 [package]
 name = "tpt-mnemosyne-crypto"
 description = "SHA-256 and RFC 6962 Merkle tree proofs for tpt-mnemosyne. Zero dependencies, no_std."
+readme = "README.md"
+keywords = ["merkle-tree", "sha256", "sha512", "rfc6962", "transparency-log"]
+categories = ["cryptography", "data-structures", "no-std"]
 version.workspace = true
 publish.workspace = true
 edition.workspace = true

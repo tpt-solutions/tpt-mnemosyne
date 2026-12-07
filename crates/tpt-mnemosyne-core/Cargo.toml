@@ -1,6 +1,9 @@
 [package]
 name = "tpt-mnemosyne-core"
 description = "Append-only, Merkle-sealed memory log for AI agents. Zero dependencies beyond tpt-mnemosyne-crypto, no_std."
+readme = "README.md"
+keywords = ["agent-memory", "append-only", "merkle-log", "audit-log", "ai-agents"]
+categories = ["data-structures", "no-std"]
 version.workspace = true
 publish.workspace = true
 edition.workspace = true

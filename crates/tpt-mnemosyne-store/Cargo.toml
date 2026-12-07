@@ -1,6 +1,9 @@
 [package]
 name = "tpt-mnemosyne-store"
 description = "File-backed, fsync-on-append persistence and torn-tail recovery for tpt-mnemosyne."
+readme = "README.md"
+keywords = ["persistence", "append-only", "fsync", "file-store", "crash-recovery"]
+categories = ["filesystem", "database"]
 version.workspace = true
 publish.workspace = true
 edition.workspace = true

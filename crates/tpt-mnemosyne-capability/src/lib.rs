@@ -335,16 +335,30 @@ mod tests {
         let root = key(1);
         let alice = key(2);
         let bob = key(3);
-        let parent = issue(&root, agent_of(&alice), &[KIND_NOTE, KIND_DECISION], (0, 100), 100);
+        let parent = issue(
+            &root,
+            agent_of(&alice),
+            &[KIND_NOTE, KIND_DECISION],
+            (0, 100),
+            100,
+        );
 
-        let narrower = delegate(&alice, &parent, agent_of(&bob), &[KIND_NOTE], (10, 50), 60).unwrap();
+        let narrower =
+            delegate(&alice, &parent, agent_of(&bob), &[KIND_NOTE], (10, 50), 60).unwrap();
         let chain = vec![parent.clone(), narrower.clone()];
         let claims = verify_chain(&chain, &root.public_key(), 20).unwrap();
         assert_eq!(claims.grantee, agent_of(&bob).0);
 
         // Wider kinds, wider window, and later expiry are each refused.
         assert_eq!(
-            delegate(&alice, &parent, agent_of(&bob), &[KIND_REVOCATION], (0, 10), 10),
+            delegate(
+                &alice,
+                &parent,
+                agent_of(&bob),
+                &[KIND_REVOCATION],
+                (0, 10),
+                10
+            ),
             Err(CapError::Widened)
         );
         assert_eq!(
@@ -365,11 +379,19 @@ mod tests {
         let mallory = key(4);
         let parent = issue(&root, agent_of(&alice), &[KIND_NOTE], (0, 100), 100);
         assert_eq!(
-            delegate(&mallory, &parent, agent_of(&bob), &[KIND_NOTE], (0, 100), 100),
+            delegate(
+                &mallory,
+                &parent,
+                agent_of(&bob),
+                &[KIND_NOTE],
+                (0, 100),
+                100
+            ),
             Err(CapError::NotHolder)
         );
         // A forged link signed by mallory, dressed up as bob's delegation from alice.
-        let forged = delegate(&alice, &parent, agent_of(&bob), &[KIND_NOTE], (0, 100), 100).unwrap();
+        let forged =
+            delegate(&alice, &parent, agent_of(&bob), &[KIND_NOTE], (0, 100), 100).unwrap();
         let mut wrong_signer = forged.clone();
         wrong_signer.signer = mallory.public_key();
         assert!(verify_chain(&[parent, wrong_signer], &root.public_key(), 1).is_err());

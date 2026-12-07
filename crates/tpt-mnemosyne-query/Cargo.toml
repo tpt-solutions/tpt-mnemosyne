@@ -1,6 +1,9 @@
 [package]
 name = "tpt-mnemosyne-query"
 description = "Capability-scoped queries over a tpt-mnemosyne log, and agent context built only from verified, sealed entries."
+readme = "README.md"
+keywords = ["agent-memory", "capability", "verifiable", "merkle-proof", "no-std"]
+categories = ["data-structures", "no-std"]
 version.workspace = true
 publish.workspace = true
 edition.workspace = true
