@@ -34,6 +34,9 @@ confidence-threshold = 0.9
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
+# Path dependencies (the workspace crates and the sibling tpt-* repos) have no
+# version, so they are wildcards. Crates.io wildcard versions are still denied.
+allow-wildcard-paths = true
 
 [sources]
 unknown-registry = "deny"

@@ -2,6 +2,7 @@
 name = "tpt-mnemosyne-store"
 description = "File-backed, fsync-on-append persistence and torn-tail recovery for tpt-mnemosyne."
 version.workspace = true
+publish.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -13,3 +14,6 @@ tpt-mnemosyne-core = { path = "../tpt-mnemosyne-core" }
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+proptest = "1"

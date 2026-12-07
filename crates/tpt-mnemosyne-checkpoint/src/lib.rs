@@ -13,6 +13,8 @@
 //! This crate depends on `tpt-sign` and `tpt-primitives`, the TPT signing layer.
 //! The core crates stay dependency-free.
 
+#![warn(missing_docs)]
+
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
@@ -33,7 +35,9 @@ impl IdClass for CheckpointClass {
 /// The seal over a log: how many entries it has and the Merkle root over them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Checkpoint {
+    /// Number of entries the checkpoint covers.
     pub size: u64,
+    /// Merkle root over those entries.
     pub root: Digest,
 }
 
@@ -70,7 +74,9 @@ pub enum CheckpointError {
 impl fmt::Display for CheckpointError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            CheckpointError::UnexpectedSigner => f.write_str("checkpoint signed by an untrusted key"),
+            CheckpointError::UnexpectedSigner => {
+                f.write_str("checkpoint signed by an untrusted key")
+            }
             CheckpointError::BadSignature(e) => write!(f, "checkpoint signature: {e}"),
         }
     }
@@ -78,13 +84,25 @@ impl fmt::Display for CheckpointError {
 
 impl std::error::Error for CheckpointError {}
 
+/// Default number of entries between checkpoints.
+pub const DEFAULT_CHECKPOINT_INTERVAL: u64 = 1000;
+
+/// Whether a checkpoint is due: the log is non-empty and its size is a multiple
+/// of `interval`. An `interval` of zero never makes a checkpoint due.
+pub fn checkpoint_due(log: &MemoryLog, interval: u64) -> bool {
+    interval > 0 && !log.is_empty() && (log.len() as u64) % interval == 0
+}
+
 /// Seals the current state of `log` with `signer`.
 pub fn seal(signer: &Signer, log: &MemoryLog) -> SignedCheckpoint {
     signer.sign(Checkpoint::of(log))
 }
 
 /// Checks a signed checkpoint against a trusted key and returns the checkpoint.
-pub fn verify(signed: &SignedCheckpoint, trusted: &PublicKey) -> Result<Checkpoint, CheckpointError> {
+pub fn verify(
+    signed: &SignedCheckpoint,
+    trusted: &PublicKey,
+) -> Result<Checkpoint, CheckpointError> {
     if &signed.signer != trusted {
         return Err(CheckpointError::UnexpectedSigner);
     }
@@ -100,7 +118,12 @@ pub fn matches_log(checkpoint: &Checkpoint, log: &MemoryLog) -> bool {
 }
 
 /// Checks that `entry` is at `index` in the log that `checkpoint` sealed.
-pub fn verify_entry(checkpoint: &Checkpoint, entry: &MemoryEntry, index: u64, proof: &[Digest]) -> bool {
+pub fn verify_entry(
+    checkpoint: &Checkpoint,
+    entry: &MemoryEntry,
+    index: u64,
+    proof: &[Digest],
+) -> bool {
     MemoryLog::verify_entry(entry, index, checkpoint.size, proof, &checkpoint.root)
 }
 
@@ -155,7 +178,9 @@ fn put_u32(out: &mut Vec<u8>, n: usize) -> Result<(), AuditError> {
 /// (length-prefixed). The bundle is written only after the signature is checked
 /// and the log is confirmed to match.
 pub fn export(signed: &SignedCheckpoint, log: &MemoryLog) -> Result<Vec<u8>, AuditError> {
-    signed.verify().map_err(|e| AuditError::Checkpoint(CheckpointError::BadSignature(e)))?;
+    signed
+        .verify()
+        .map_err(|e| AuditError::Checkpoint(CheckpointError::BadSignature(e)))?;
     if !matches_log(&signed.object, log) {
         return Err(AuditError::LogDoesNotMatch);
     }
@@ -175,7 +200,10 @@ pub fn export(signed: &SignedCheckpoint, log: &MemoryLog) -> Result<Vec<u8>, Aud
 
 /// Imports a bundle, checking it against a trusted key. Returns the signed checkpoint
 /// and the rebuilt log. The log is accepted only if its size and root match the checkpoint.
-pub fn import(bytes: &[u8], trusted: &PublicKey) -> Result<(SignedCheckpoint, MemoryLog), AuditError> {
+pub fn import(
+    bytes: &[u8],
+    trusted: &PublicKey,
+) -> Result<(SignedCheckpoint, MemoryLog), AuditError> {
     let mut cur = Cursor { bytes, pos: 0 };
     if cur.take(8)? != MAGIC {
         return Err(AuditError::Format("bad magic"));
@@ -242,8 +270,40 @@ impl<'a> Cursor<'a> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn checkpoints_fall_due_every_interval_entries() {
+        let interval = 4;
+        let mut log = MemoryLog::new();
+        assert!(
+            !checkpoint_due(&log, interval),
+            "an empty log has nothing to seal"
+        );
+        let mut due_at = Vec::new();
+        for i in 0..12u64 {
+            log.append(tpt_mnemosyne_core::MemoryEntry::new(
+                i,
+                tpt_mnemosyne_core::AgentId([1; 32]),
+                tpt_mnemosyne_core::SessionId([2; 16]),
+                tpt_mnemosyne_core::KIND_NOTE,
+                vec![i as u8],
+            ));
+            if checkpoint_due(&log, interval) {
+                due_at.push(log.len());
+            }
+        }
+        assert_eq!(due_at, [4, 8, 12]);
+        assert!(
+            !checkpoint_due(&log, 0),
+            "a zero interval disables checkpoints"
+        );
+        assert_eq!(DEFAULT_CHECKPOINT_INTERVAL, 1000);
+    }
+
     use super::*;
-    use tpt_mnemosyne_core::{KIND_DECISION, KIND_NOTE};
+    use tpt_mnemosyne_core::{AgentId, SessionId, KIND_DECISION, KIND_NOTE};
+
+    const AGENT: AgentId = AgentId([1; 32]);
+    const SESSION: SessionId = SessionId([2; 16]);
 
     fn signer(seed: u8) -> Signer {
         Signer::from_seed([seed; 32])
@@ -254,9 +314,16 @@ mod tests {
         for i in 0..n {
             let kind = if i % 3 == 0 { KIND_NOTE } else { KIND_DECISION };
             let e = if kind == KIND_NOTE {
-                MemoryEntry::new(i, kind, format!("note {i}").into_bytes())
+                MemoryEntry::new(i, AGENT, SESSION, kind, format!("note {i}").into_bytes())
             } else {
-                MemoryEntry::verified(i, kind, format!("decision {i}").into_bytes(), [i as u8; 32])
+                MemoryEntry::verified(
+                    i,
+                    AGENT,
+                    SESSION,
+                    kind,
+                    format!("decision {i}").into_bytes(),
+                    [i as u8; 32],
+                )
             };
             log.append(e);
         }
@@ -311,7 +378,13 @@ mod tests {
         let mut rewritten = MemoryLog::new();
         for (i, e) in log.entries().iter().enumerate() {
             if i == 3 {
-                rewritten.append(MemoryEntry::new(3, KIND_NOTE, b"rewritten".to_vec()));
+                rewritten.append(MemoryEntry::new(
+                    3,
+                    AGENT,
+                    SESSION,
+                    KIND_NOTE,
+                    b"rewritten".to_vec(),
+                ));
             } else {
                 rewritten.append(e.clone());
             }
@@ -325,8 +398,14 @@ mod tests {
     fn matches_log_accepts_the_sealed_prefix_and_later_extensions() {
         let log = log_of(10);
         let cp = Checkpoint::of(&log_of(6));
-        assert!(matches_log(&cp, &log), "a longer log that extends the seal matches");
-        assert!(!matches_log(&Checkpoint::of(&log), &log_of(9)), "a shorter log does not");
+        assert!(
+            matches_log(&cp, &log),
+            "a longer log that extends the seal matches"
+        );
+        assert!(
+            !matches_log(&Checkpoint::of(&log), &log_of(9)),
+            "a shorter log does not"
+        );
     }
 
     #[test]
@@ -391,7 +470,10 @@ mod tests {
             import(&extra, &key.public_key()),
             Err(AuditError::Format("trailing bytes"))
         ));
-        assert!(matches!(import(b"not a bundle", &key.public_key()), Err(AuditError::Format(_))));
+        assert!(matches!(
+            import(b"not a bundle", &key.public_key()),
+            Err(AuditError::Format(_))
+        ));
     }
 
     #[test]
@@ -416,11 +498,17 @@ mod tests {
     fn export_refuses_a_log_that_does_not_match_the_checkpoint() {
         let key = signer(4);
         let signed = seal(&key, &log_of(5));
-        assert!(matches!(export(&signed, &log_of(4)), Err(AuditError::LogDoesNotMatch)));
+        assert!(matches!(
+            export(&signed, &log_of(4)),
+            Err(AuditError::LogDoesNotMatch)
+        ));
         let mut altered = MemoryLog::new();
         for i in 0..5u64 {
-            altered.append(MemoryEntry::new(i, KIND_NOTE, vec![9]));
+            altered.append(MemoryEntry::new(i, AGENT, SESSION, KIND_NOTE, vec![9]));
         }
-        assert!(matches!(export(&signed, &altered), Err(AuditError::LogDoesNotMatch)));
+        assert!(matches!(
+            export(&signed, &altered),
+            Err(AuditError::LogDoesNotMatch)
+        ));
     }
 }

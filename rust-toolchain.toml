@@ -1,0 +1,5 @@
+[toolchain]
+# Pinned to the stable release this repo was built and tested with.
+# Keep at or above the workspace rust-version (1.85).
+channel = "1.100.0"
+components = ["rustfmt", "clippy"]

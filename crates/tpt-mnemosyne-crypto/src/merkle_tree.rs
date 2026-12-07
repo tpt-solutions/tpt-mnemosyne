@@ -301,7 +301,11 @@ impl MerkleTree {
     }
 
     /// Consistency proof from the first `old_size` leaves to the first `new_size` leaves.
-    pub fn consistency_proof_between(&self, old_size: usize, new_size: usize) -> Option<Vec<Digest>> {
+    pub fn consistency_proof_between(
+        &self,
+        old_size: usize,
+        new_size: usize,
+    ) -> Option<Vec<Digest>> {
         if new_size > self.leaves.len() || old_size > new_size {
             return None;
         }
@@ -369,7 +373,13 @@ mod tests {
         let proof = t.inclusion_proof(5).unwrap();
         let good = t.leaves[5];
         assert!(verify_inclusion(&good, 5, 13, &proof, &root));
-        assert!(!verify_inclusion(&leaf_hash(b"forged"), 5, 13, &proof, &root));
+        assert!(!verify_inclusion(
+            &leaf_hash(b"forged"),
+            5,
+            13,
+            &proof,
+            &root
+        ));
         assert!(!verify_inclusion(&good, 6, 13, &proof, &root));
         assert!(!verify_inclusion(&good, 5, 13, &proof, &empty_root()));
         let mut bad = proof.clone();
@@ -398,15 +408,31 @@ mod tests {
         let honest = tree_of(12);
         let mut rewritten = MerkleTree::new();
         for i in 0..12usize {
-            let data = if i == 4 { b"altered".to_vec() } else { (i as u64).to_be_bytes().to_vec() };
+            let data = if i == 4 {
+                b"altered".to_vec()
+            } else {
+                (i as u64).to_be_bytes().to_vec()
+            };
             rewritten.push(leaf_hash(&data));
         }
         let old_root = honest.root_at(8).unwrap();
         let proof = rewritten.consistency_proof(8).unwrap();
-        assert!(!verify_consistency(8, 12, &old_root, &rewritten.root(), &proof));
+        assert!(!verify_consistency(
+            8,
+            12,
+            &old_root,
+            &rewritten.root(),
+            &proof
+        ));
         // The honest proof still verifies against the honest root.
         let honest_proof = honest.consistency_proof(8).unwrap();
-        assert!(verify_consistency(8, 12, &old_root, &honest.root(), &honest_proof));
+        assert!(verify_consistency(
+            8,
+            12,
+            &old_root,
+            &honest.root(),
+            &honest_proof
+        ));
     }
 
     #[test]
@@ -416,7 +442,13 @@ mod tests {
             let root = t.root_at(size).unwrap();
             for i in 0..size {
                 let p = t.inclusion_proof_at(i, size).unwrap();
-                assert!(verify_inclusion(&t.leaves[i], i as u64, size as u64, &p, &root));
+                assert!(verify_inclusion(
+                    &t.leaves[i],
+                    i as u64,
+                    size as u64,
+                    &p,
+                    &root
+                ));
             }
         }
         for m in 0..=30usize {

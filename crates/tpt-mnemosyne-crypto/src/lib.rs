@@ -5,11 +5,14 @@
 
 #![no_std]
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 extern crate alloc;
 
-pub mod merkle;
+pub mod merkle_tree;
 pub mod sha256;
+pub mod sha512;
 
-pub use merkle::{Digest, MerkleTree};
+pub use merkle_tree::{Digest, MerkleTree};
 pub use sha256::sha256;
+pub use sha512::sha512;
