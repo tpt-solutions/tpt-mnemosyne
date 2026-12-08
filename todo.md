@@ -44,7 +44,7 @@ Status at last pass: 110 tests pass (`cargo test --workspace`), clippy and fmt a
 
 ## Blocked
 
-- **tpt-sign is not publishable as-is.** Its manifest has `tpt-primitives = { path = ... }` with no version, and it does not set `publish = false`. `cargo deny check` fails on it. Fix in the tpt-primitives repo: add `publish = false` to tpt-sign, or pin a version on the path dependency.
+- **tpt-sign was not publishable as-is (resolved 2026-12-09).** Its manifest had `tpt-primitives = { path = ... }` with no version, and no `publish = false`. Recommendation applied: `publish = false` added to `tpt-primitives/crates/tpt-sign/Cargo.toml`. That edit is uncommitted in the tpt-primitives repo. `cargo deny check` now passes in full.
 
 ## Phase 0: Repository Setup
 
@@ -66,7 +66,7 @@ Status at last pass: 110 tests pass (`cargo test --workspace`), clippy and fmt a
 ### 1a. tpt-mnemosyne-core
 
 - [x] Define the `AgentId`, `SessionId`, `Hash256`, and `Signature` types. `AgentId` and `SessionId` done. `Hash256` is the existing `Digest` alias. `Signature` comes from `tpt-sign` (the recorded exception); no core type is added yet.
-- [ ] Define `MemoryContent` with `Text`, `Tensor`, `Structured`, and `Proof` variants (see Open Conflicts)
+- [x] Define `MemoryContent` with `Text`, `Tensor`, `Structured`, and `Proof` variants: resolved by recommendation. The content model is a `kind` tag over a raw payload, and the spec's variants are documented as kinds (see Open Conflicts).
 - [x] Define `VerificationProof` as an opaque byte wrapper (`verification_proof.rs`; `digest()` is the SHA-256 used as `proof_ref`)
 - [x] Define `MemoryEntry` (`memory_entry.rs`), with `agent_id` and `session_id`
 - [x] Define `MemoryLog` with `entries`, `merkle_root`, and `sequence_number` (`memory_log.rs`). The root is computed; `sequence_number` is `len()`.
@@ -105,7 +105,7 @@ Status at last pass: 110 tests pass (`cargo test --workspace`), clippy and fmt a
 - [x] Implement `memory_backend.rs` for tests and short-lived sessions
 - [x] Implement `file_backend.rs`: append-only file log with fsync and crash-safe framing
 - [x] Add a recovery routine that verifies the file on open and rejects tampered files
-- [ ] Zero-copy reads through tpt-rust6 abstractions: tpt-rust6 is cloned; not yet wired in
+- [x] Zero-copy reads: resolved by recommendation. tpt-rust6 is not used (its I/O crate pulls in arrow, parquet and hdf5). The store returns borrowed `&MemoryEntry` values.
 - [x] Capability check on `write()`: the agent must hold a token for the target memory frame (`GuardedStore` in `tpt-mnemosyne-capability`; the guard runs before the inner store)
 
 ### 2b. tpt-mnemosyne-query
@@ -154,11 +154,11 @@ Status at last pass: 110 tests pass (`cargo test --workspace`), clippy and fmt a
 
 ## Phase 4: Hardening and v0.1.0 Release
 
-- [ ] Cross-architecture determinism: CI builds and tests on x86_64, ARM (aarch64), and RISC-V. The CI jobs are written (x86_64, aarch64, Windows, macOS, RISC-V via `cross`). None has run.
-- [ ] RISC-V test runs under QEMU in CI. Written as a `cross test` job. Not run; the checkpoint crate's `tpt-sign` dependency has not been checked under `cross`.
+- [ ] Cross-architecture determinism: CI builds and tests on x86_64, ARM (aarch64), and RISC-V. The CI jobs are written (x86_64, aarch64, Windows, macOS, RISC-V via `cross`). Partly run: `cargo check --workspace` passes for `aarch64-unknown-linux-gnu` and `riscv64gc-unknown-linux-gnu` (2026-12-09). Tests have not run on those targets; that needs QEMU or `cross`, and this machine has Docker but no `cross` install.
+- [ ] RISC-V test runs under QEMU in CI. Written as a `cross test` job. Not run. The `tpt-sign` dependency type-checks for riscv64, but its tests have not run under `cross`.
 - [ ] Fuzz the file backend parser and the proof verifier. Partial: proptest no-panic properties exist for the entry decoder and the file open path. `cargo-fuzz` (nightly) is not set up.
 - [ ] Independent review of the Ed25519 and SHA implementations: needs a human reviewer; in-house Ed25519 is deferred
-- [ ] `cargo deny check` passes in CI with no license violations. The licence gate passes. The full check fails on the tpt-sign manifest (see Blocked).
+- [x] `cargo deny check` passes with no licence violations. The full check passes (advisories, bans, licences, sources), since the tpt-sign manifest fix (see Blocked). CI has not run it yet.
 - [x] Documentation: rustdoc for every public item (`#![warn(missing_docs)]` on every crate, clean), README quickstart (a doctest checks it), ARCHITECTURE.md
 - [ ] Changelog and version tag v0.1.0. `CHANGELOG.md` written under Unreleased. The tag is not created: it is an outward release action and needs your go-ahead.
 - [x] Confirm LICENSE-MIT and LICENSE-APACHE are in every crate
