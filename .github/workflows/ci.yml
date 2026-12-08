@@ -7,12 +7,20 @@ on:
 env:
   CARGO_TERM_COLOR: always
 
+# The tpt-* crates are path dependencies on a sibling repo:
+#   ../../../tpt-primitives/...  (relative to crates/<name>/)
+# On the runner that resolves to ${{ runner.workspace }}/tpt-primitives,
+# so every job clones the public repo there before building.
+
 jobs:
   lint:
     name: fmt, clippy, deny
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch sibling tpt-primitives
+        shell: bash
+        run: git clone --depth 1 https://github.com/tpt-solutions/tpt-primitives.git "${{ runner.workspace }}/tpt-primitives"
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.100.0
@@ -35,6 +43,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch sibling tpt-primitives
+        shell: bash
+        run: git clone --depth 1 https://github.com/tpt-solutions/tpt-primitives.git "${{ runner.workspace }}/tpt-primitives"
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.100.0
@@ -46,6 +57,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch sibling tpt-primitives
+        shell: bash
+        run: git clone --depth 1 https://github.com/tpt-solutions/tpt-primitives.git "${{ runner.workspace }}/tpt-primitives"
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.100.0
@@ -58,11 +72,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch sibling tpt-primitives
+        shell: bash
+        run: git clone --depth 1 https://github.com/tpt-solutions/tpt-primitives.git "${{ runner.workspace }}/tpt-primitives"
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.100.0
       - name: Install cross
         run: cargo install cross --locked
       # cross runs the test binaries under qemu-user inside its container.
+      # Cross.toml mounts TPT_PRIMITIVES_DIR into the container, so the
+      # sibling path dependencies still resolve there.
       - name: Test on riscv64gc
+        env:
+          TPT_PRIMITIVES_DIR: ${{ runner.workspace }}/tpt-primitives
         run: cross test --workspace --target riscv64gc-unknown-linux-gnu

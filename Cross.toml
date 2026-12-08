@@ -1,0 +1,4 @@
+# Mounts the sibling tpt-primitives repo into the cross container.
+# The path is set by the CI job via TPT_PRIMITIVES_DIR (see .github/workflows/ci.yml).
+[build.env]
+volumes = ["TPT_PRIMITIVES_DIR"]
