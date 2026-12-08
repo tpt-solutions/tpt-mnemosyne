@@ -31,7 +31,7 @@ Status at last pass: 110 tests pass (`cargo test --workspace`), clippy and fmt a
 
 ## Repos (cloned 2026-12-08 as siblings of this repo, from github.com/tpt-solutions)
 
-- **Licence fixes (2026-12-09, local, uncommitted):** tpt-swarm and tpt-healthcare-nz are now dual MIT OR Apache-2.0. Each has `LICENSE-APACHE` (the former `LICENSE`), a new `LICENSE-MIT`, and a README licence section and badge updated to match. tpt-healthcare-nz keeps the holder named in its NOTICE, "tpt-healthcare-nz contributors". Its other contributors have not consented, so confirm that before pushing. Nothing is committed or pushed.
+- **Licence fixes (2026-12-09):** tpt-swarm and tpt-healthcare-nz are now dual MIT OR Apache-2.0. Each has `LICENSE-APACHE` (the former `LICENSE`), a new `LICENSE-MIT`, and a README licence section and badge updated to match. tpt-healthcare-nz keeps the holder named in its NOTICE, "tpt-healthcare-nz contributors". TPT Solutions is the sole codeowner with no other contributors, so no consent is needed. Both repos are committed and pushed.
 
 - **tpt-rust6** (Rust, MIT OR Apache-2.0): **not used** (recommendation applied). Its zero-copy I/O crate `tpt-io` pulls in arrow, parquet, hdf5 and serde_json. The store already returns borrowed `&MemoryEntry` values, which is the zero-copy read the spec asks for.
 - **tpt-kernel** (Rust, MIT OR Apache-2.0): deferred. Wiring needs a running kernel, which this environment cannot run. `tpt-k-ipc-cap` (kernel capability tokens) is the relevant crate when that work starts.
