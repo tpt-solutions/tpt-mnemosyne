@@ -30,7 +30,7 @@ use tpt_mnemosyne_query::ReadCapability;
 use tpt_mnemosyne_store::Store;
 use tpt_primitives::id::IdClass;
 use tpt_primitives::{Canonical, Identified};
-pub use tpt_sign::{PublicKey, SignError, Signed, Signer};
+pub use tpt_sign::{PublicKey, SignError, Signature, Signed, Signer};
 
 /// Identity class for capability tokens. Its domain label stops a token signature
 /// being replayed as a signature over any other TPT object.
@@ -64,6 +64,53 @@ impl Identified for Claims {
 /// A signed capability token.
 pub type Token = Signed<Claims>;
 
+/// Identity class for signed entries. Its domain label keeps an entry signature
+/// from being replayed as a token or checkpoint signature.
+pub struct EntryClass;
+
+impl IdClass for EntryClass {
+    const DOMAIN: &'static str = "tpt.mnemosyne.entry.v1";
+}
+
+/// The object an entry signature covers: the entry's signing digest.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EntryDigest {
+    /// SHA-256 over every entry field except the signature.
+    pub digest: [u8; 32],
+}
+
+impl Canonical for EntryDigest {
+    const SCHEMA_VERSION: u16 = 1;
+}
+
+impl Identified for EntryDigest {
+    type Id = EntryClass;
+}
+
+/// Signs `entry` as `signer`. The entry's author becomes the signer's key.
+pub fn sign_entry(signer: &Signer, mut entry: MemoryEntry) -> MemoryEntry {
+    entry.agent_id = AgentId(*signer.public_key().as_bytes());
+    entry.signature = None;
+    let signed = signer.sign(EntryDigest {
+        digest: entry.signing_digest(),
+    });
+    entry.signature = Some(*signed.signature.as_bytes());
+    entry
+}
+
+/// Checks that `entry` carries a valid signature by its author's key.
+pub fn verify_entry_signature(entry: &MemoryEntry) -> Result<(), CapError> {
+    let sig = entry.signature.ok_or(CapError::UnsignedEntry)?;
+    let signed = Signed {
+        object: EntryDigest {
+            digest: entry.signing_digest(),
+        },
+        signer: PublicKey::from_bytes(entry.agent_id.0),
+        signature: Signature::from_bytes(sig),
+    };
+    signed.verify().map_err(CapError::BadEntrySignature)
+}
+
 /// Why a token, chain, or write was refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CapError {
@@ -83,6 +130,10 @@ pub enum CapError {
     OutOfScope,
     /// Delegation was attempted by a key that does not hold the parent token.
     NotHolder,
+    /// The entry carries no signature.
+    UnsignedEntry,
+    /// The entry's signature does not verify under its author's key.
+    BadEntrySignature(SignError),
 }
 
 impl core::fmt::Display for CapError {
@@ -96,6 +147,8 @@ impl core::fmt::Display for CapError {
             CapError::Expired => f.write_str("capability has expired"),
             CapError::OutOfScope => f.write_str("write is outside the capability"),
             CapError::NotHolder => f.write_str("only the grantee may delegate a token"),
+            CapError::UnsignedEntry => f.write_str("entry is not signed"),
+            CapError::BadEntrySignature(e) => write!(f, "entry signature: {e}"),
         }
     }
 }
@@ -169,14 +222,17 @@ pub fn read_capability(claims: &Claims) -> ReadCapability {
     ReadCapability::new(AgentId(claims.grantee), &claims.kinds, claims.window)
 }
 
-/// Checks that `entry` may be written under `chain` at logical time `now`.
+/// Checks that `entry` may be written under `chain`: its signature is valid, and it
+/// falls inside the grant.
 ///
-/// `now` is the entry's own timestamp: entries carry the caller's logical clock.
+/// The entry's own timestamp is used as the logical time for expiry: entries carry
+/// the caller's logical clock.
 pub fn authorize_write(
     chain: &[Token],
     root: &PublicKey,
     entry: &MemoryEntry,
 ) -> Result<(), CapError> {
+    verify_entry_signature(entry)?;
     let claims = verify_chain(chain, root, entry.timestamp)?;
     if entry.agent_id.0 != claims.grantee
         || !claims.kinds.contains(&entry.kind)
@@ -278,7 +334,15 @@ mod tests {
         AgentId(*s.public_key().as_bytes())
     }
 
-    fn entry(agent: AgentId, ts: u64, kind: u16) -> MemoryEntry {
+    /// A signed entry written by `author`.
+    fn entry(author: &Signer, ts: u64, kind: u16) -> MemoryEntry {
+        sign_entry(
+            author,
+            MemoryEntry::new(ts, AgentId([0; 32]), SESSION, kind, vec![1]),
+        )
+    }
+
+    fn entry_unsigned(agent: AgentId, ts: u64, kind: u16) -> MemoryEntry {
         MemoryEntry::new(ts, agent, SESSION, kind, vec![1])
     }
 
@@ -404,19 +468,19 @@ mod tests {
         let bob = key(3);
         let chain = vec![issue(&root, agent_of(&alice), &[KIND_NOTE], (10, 20), 100)];
         let pk = root.public_key();
-        assert!(authorize_write(&chain, &pk, &entry(agent_of(&alice), 15, KIND_NOTE)).is_ok());
+        assert!(authorize_write(&chain, &pk, &entry(&alice, 15, KIND_NOTE)).is_ok());
         assert_eq!(
-            authorize_write(&chain, &pk, &entry(agent_of(&bob), 15, KIND_NOTE)),
+            authorize_write(&chain, &pk, &entry(&bob, 15, KIND_NOTE)),
             Err(CapError::OutOfScope),
             "another agent's author"
         );
         assert_eq!(
-            authorize_write(&chain, &pk, &entry(agent_of(&alice), 15, KIND_DECISION)),
+            authorize_write(&chain, &pk, &entry(&alice, 15, KIND_DECISION)),
             Err(CapError::OutOfScope),
             "ungranted kind"
         );
         assert_eq!(
-            authorize_write(&chain, &pk, &entry(agent_of(&alice), 25, KIND_NOTE)),
+            authorize_write(&chain, &pk, &entry(&alice, 25, KIND_NOTE)),
             Err(CapError::OutOfScope),
             "outside the window"
         );
@@ -429,11 +493,59 @@ mod tests {
         let chain = vec![issue(&root, agent_of(&alice), &[KIND_NOTE], (0, 100), 100)];
         let mut store = GuardedStore::new(MemoryStore::new(), root.public_key(), chain);
 
-        assert_eq!(store.write(entry(agent_of(&alice), 1, KIND_NOTE)), Ok(0));
-        let denied = store.write(entry(agent_of(&alice), 2, KIND_DECISION));
+        assert_eq!(store.write(entry(&alice, 1, KIND_NOTE)), Ok(0));
+        let denied = store.write(entry(&alice, 2, KIND_DECISION));
         assert_eq!(denied, Err(GuardError::Denied(CapError::OutOfScope)));
         // The refused write never reached the log.
         assert_eq!(store.log().len(), 1);
         assert!(store.log().prove(0).unwrap().verify());
+    }
+    #[test]
+    fn unsigned_entries_are_refused() {
+        let root = key(1);
+        let alice = key(2);
+        let chain = vec![issue(&root, agent_of(&alice), &[KIND_NOTE], (0, 100), 100)];
+        let unsigned = entry_unsigned(agent_of(&alice), 5, KIND_NOTE);
+        assert_eq!(
+            authorize_write(&chain, &root.public_key(), &unsigned),
+            Err(CapError::UnsignedEntry)
+        );
+    }
+
+    #[test]
+    fn a_tampered_entry_fails_its_signature() {
+        let root = key(1);
+        let alice = key(2);
+        let chain = vec![issue(&root, agent_of(&alice), &[KIND_NOTE], (0, 100), 100)];
+        let mut e = entry(&alice, 5, KIND_NOTE);
+        e.payload = vec![9, 9];
+        assert!(matches!(
+            authorize_write(&chain, &root.public_key(), &e),
+            Err(CapError::BadEntrySignature(_))
+        ));
+    }
+
+    #[test]
+    fn a_signature_cannot_be_moved_to_another_author() {
+        let root = key(1);
+        let alice = key(2);
+        let bob = key(3);
+        let mut e = entry(&alice, 5, KIND_NOTE);
+        // Re-attribute alice's signed entry to bob: the signature no longer matches.
+        e.agent_id = agent_of(&bob);
+        assert!(matches!(
+            verify_entry_signature(&e),
+            Err(CapError::BadEntrySignature(_))
+        ));
+        let chain = vec![issue(&root, agent_of(&bob), &[KIND_NOTE], (0, 100), 100)];
+        assert!(authorize_write(&chain, &root.public_key(), &e).is_err());
+    }
+
+    #[test]
+    fn a_signed_entry_verifies_under_its_author() {
+        let alice = key(2);
+        let e = entry(&alice, 5, KIND_NOTE);
+        assert_eq!(e.agent_id, agent_of(&alice));
+        assert!(verify_entry_signature(&e).is_ok());
     }
 }

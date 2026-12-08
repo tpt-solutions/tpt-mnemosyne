@@ -22,3 +22,6 @@ serde = { version = "1", features = ["derive"] }
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+tpt-mnemosyne-checkpoint = { path = "../tpt-mnemosyne-checkpoint" }

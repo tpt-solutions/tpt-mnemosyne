@@ -1,0 +1,20 @@
+[package]
+name = "tpt-mnemosyne-net"
+description = "Log replication for tpt-mnemosyne over TCP: a node serves signed checkpoints and consistency-proved extensions, and a client verifies them before it appends."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+tpt-mnemosyne-core = { path = "../tpt-mnemosyne-core" }
+tpt-mnemosyne-crypto = { path = "../tpt-mnemosyne-crypto" }
+tpt-mnemosyne-checkpoint = { path = "../tpt-mnemosyne-checkpoint" }
+tpt-mnemosyne-store = { path = "../tpt-mnemosyne-store" }
+tpt-sign = { path = "../../../tpt-primitives/crates/tpt-sign" }
+
+[lints]
+workspace = true

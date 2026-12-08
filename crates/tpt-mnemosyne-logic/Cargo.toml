@@ -1,0 +1,19 @@
+[package]
+name = "tpt-mnemosyne-logic"
+description = "Binds tpt-logic verifications to tpt-mnemosyne decision entries: an action is recorded only with the proof that it satisfied its contract."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+tpt-mnemosyne-core = { path = "../tpt-mnemosyne-core" }
+tpt-mnemosyne-crypto = { path = "../tpt-mnemosyne-crypto" }
+tpt-logic-parser = { path = "../../../tpt-logic/tpt-logic-parser" }
+tpt-logic-solver = { path = "../../../tpt-logic/tpt-logic-solver" }
+
+[lints]
+workspace = true

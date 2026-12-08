@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/tpt-mnemosyne-crypto", "crates/tpt-mnemosyne-core", "crates/tpt-mnemosyne-store", "crates/tpt-mnemosyne-checkpoint", "crates/tpt-mnemosyne-query", "crates/tpt-mnemosyne-capability"]
+members = ["crates/tpt-mnemosyne-crypto", "crates/tpt-mnemosyne-core", "crates/tpt-mnemosyne-store", "crates/tpt-mnemosyne-checkpoint", "crates/tpt-mnemosyne-query", "crates/tpt-mnemosyne-capability", "crates/tpt-mnemosyne-net", "crates/tpt-mnemosyne-tensor", "crates/tpt-mnemosyne-audit", "crates/tpt-mnemosyne-logic"]
 
 [workspace.package]
 version = "0.1.0"

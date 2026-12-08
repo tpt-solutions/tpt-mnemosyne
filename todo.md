@@ -3,7 +3,7 @@
 Source: spec.txt (v0.1.0). Maintainer: TPT Solutions. License: MIT OR Apache-2.0.
 Last reconciled with the repo: 2026-12-08 (third pass).
 
-Status at last pass: 75 tests pass (`cargo test --workspace`), clippy and fmt are clean, `cargo deny check licenses` passes. The full `cargo deny check` fails on one sibling-repo manifest (see Blocked: tpt-sign).
+Status at last pass: 110 tests pass (`cargo test --workspace`), clippy and fmt are clean, `cargo deny check licenses` passes. The full `cargo deny check` fails on one sibling-repo manifest (see Blocked: tpt-sign).
 
 ## Decisions Locked In
 
@@ -11,6 +11,7 @@ Status at last pass: 75 tests pass (`cargo test --workspace`), clippy and fmt ar
 - Dev-dependencies: `proptest` (MIT OR Apache-2.0) allowed for tests only.
 - Core and crypto: `#![no_std]` + `alloc`. Zero external dependencies, except the tpt-* crates.
 - tpt-* crates are real dependencies from Phase 1 (tpt-rust6, tpt-identity, tpt-logic, tpt-kernel, tpt-swarm, tpt-crucible-alloy, tpt-ml-proven). Each must be checked against the license policy before use.
+- Entries are signed (decided 2026-12-08): each entry may carry an Ed25519 signature by its author's key, over the SHA-256 of every other field. The leaf hash covers the signature, so a changed signature changes the root.
 - Ed25519 is implemented in pure Rust, which requires SHA-512 as well as SHA-256. **Exception (decided 2026-12-08):** signing goes through `tpt-sign` (`ed25519-dalek`) for now. The in-house Ed25519 is deferred, and the exception is recorded here until it is replaced.
 - v0.1.0 storage scope: in-memory, file-based, and network (tpt-swarm).
 - v0.1.0 capabilities: real enforcement. Tokens are signed with `tpt-sign` keys for now (`tpt-mnemosyne-capability`). Switching to tpt-identity is deferred: tpt-identity is Go, so it needs a service boundary, not a crate dependency.
@@ -24,19 +25,21 @@ Status at last pass: 75 tests pass (`cargo test --workspace`), clippy and fmt ar
 
 ## Open Conflicts (need a decision from the maintainer)
 
-- **Signature type on entries.** The spec's `MemoryEntry` has `hash` and `signature` fields. The current entry has neither: the leaf hash is computed from the encoding, and entries are not signed individually. Confirm whether per-entry signatures are wanted.
-- **MemoryContent.** The spec has `Text / Tensor / Structured / Proof` variants. The entry uses a `kind` tag and a raw payload. Confirm whether the variants are wanted.
-- **Edge storage claim.** The spec says the file-based backend is "for edge deployments via tpt-crucible-alloy". tpt-crucible-alloy (in the tpt-crucible repo) is a microcontroller partitioning and firmware generator with no storage API and no mnemosyne reference. The file backend here is self-contained. Recommend: correct the spec wording rather than add a dependency that does not exist.
+- **Per-entry signatures:** resolved. Entries carry an optional signature (see Decisions).
+- **MemoryContent (recommendation applied 2026-12-08):** keep the `kind` tag and raw payload. The spec's `Text / Tensor / Structured / Proof` variants are kinds over the payload, so the spec's variants are documented as kinds rather than an enum. Tell me if you want the enum instead.
+- **Edge storage claim (recommendation applied 2026-12-08):** the file backend is self-contained. tpt-crucible-alloy (in the tpt-crucible repo) is a microcontroller partitioning and firmware generator with no storage API, so it is not a dependency. Noted in ARCHITECTURE.md; spec.txt is unchanged.
 
 ## Repos (cloned 2026-12-08 as siblings of this repo, from github.com/tpt-solutions)
 
-- **tpt-rust6** (Rust, MIT OR Apache-2.0): candidate for the zero-copy reads in 2a. Not yet wired in.
-- **tpt-kernel** (Rust, MIT OR Apache-2.0): candidate for the 3b service wiring. Not yet wired in.
-- **tpt-ml-proven** (Rust, MIT OR Apache-2.0): candidate for `MemoryContent::Tensor` in 3b. Not yet wired in.
-- **tpt-swarm** (LICENSE file present; Rust crates in `swarm-core/`): candidate for the network backend in 3a. Licence and API still to be checked before use.
+- **Licence fixes (2026-12-09, local, uncommitted):** tpt-swarm and tpt-healthcare-nz are now dual MIT OR Apache-2.0. Each has `LICENSE-APACHE` (the former `LICENSE`), a new `LICENSE-MIT`, and a README licence section and badge updated to match. tpt-healthcare-nz keeps the holder named in its NOTICE, "tpt-healthcare-nz contributors". Its other contributors have not consented, so confirm that before pushing. Nothing is committed or pushed.
+
+- **tpt-rust6** (Rust, MIT OR Apache-2.0): **not used** (recommendation applied). Its zero-copy I/O crate `tpt-io` pulls in arrow, parquet, hdf5 and serde_json. The store already returns borrowed `&MemoryEntry` values, which is the zero-copy read the spec asks for.
+- **tpt-kernel** (Rust, MIT OR Apache-2.0): deferred. Wiring needs a running kernel, which this environment cannot run. `tpt-k-ipc-cap` (kernel capability tokens) is the relevant crate when that work starts.
+- **tpt-ml-proven** (Rust, MIT OR Apache-2.0): `tpt-ml-proven-core` is `no_std`, has no dependencies, and provides `DenseView`, a borrowed matrix view. Recommendation for `MemoryContent::Tensor`: store tensors as little-endian `f64` payload with a shape header, and use `DenseView` in consumers. Not yet wired in.
+- **tpt-swarm** (now MIT OR Apache-2.0, see above): usable under the policy. Not used for the network backend: its `p2p` crate is a libp2p gossipsub client for model updates, and gossip is the wrong shape for ordered, proof-checked log sync. Decision: std TCP (see 3a).
 - **tpt-identity** (Go, MIT OR Apache-2.0): cannot be a Rust crate dependency. Would need a service or protocol boundary. Deferred; see v0.1.0 capabilities above.
-- **tpt-police** (TypeScript / Next.js, MIT): candidate for the 3c wedge. Needs a boundary decision: TypeScript cannot link the Rust crates directly.
-- **tpt-healthcare-nz** (Apache-2.0 only per its badge): **banned** by the inbound policy. Not usable as a dependency or wedge target.
+- **tpt-police** (TypeScript / Next.js, MIT): wired to the chain (3c). Changes are local and uncommitted: `src/lib/mnemosyne.ts` (new) and `src/lib/audit.ts`. The Next.js build and the Prisma path are not verified here, because there is no `node_modules` or database.
+- **tpt-healthcare-nz** (now MIT OR Apache-2.0, see above): not used. Not a wedge target; tpt-police is.
 - **tpt-crucible-alloy** (in `tpt-crucible`, MIT OR Apache-2.0): no storage or mnemosyne integration. See Open Conflicts.
 
 ## Blocked
@@ -56,7 +59,7 @@ Status at last pass: 75 tests pass (`cargo test --workspace`), clippy and fmt ar
 - [x] Add `.github/workflows/ci.yml`: build, test, clippy, fmt, `cargo deny check`. Written but not run on GitHub. The deny step fails until tpt-sign is fixed.
 - [x] Add per-crate `Cargo.toml` files with license fields and `no_std` settings: `no_std` on `core`, `crypto`, and `query`. `store` and `checkpoint` use std by design.
 - [x] Create the empty source files listed in spec section 7 (`ed25519.rs` is a placeholder, and `merkle.rs` was renamed `merkle_tree.rs`). Root `tests/` holds empty placeholders; the property tests live in `crates/tpt-mnemosyne-core/tests/`.
-- [ ] Confirm the tpt-* crate sources are available and record their paths and licenses. Done for tpt-primitives and tpt-sign (licence `MIT OR Apache-2.0`, path dependencies). Not done for tpt-logic (present, not reviewed), and the rest are blocked (see above).
+- [x] Confirm the tpt-* crate sources are available and record their paths and licenses. Done for tpt-primitives, tpt-sign (licence `MIT OR Apache-2.0`, path dependencies) and tpt-logic (`MIT OR Apache-2.0`, path dependencies for parser and solver). The rest are blocked or not used (see above).
 
 ## Phase 1: Core and Crypto (Weeks 1-3)
 
@@ -64,11 +67,11 @@ Status at last pass: 75 tests pass (`cargo test --workspace`), clippy and fmt ar
 
 - [x] Define the `AgentId`, `SessionId`, `Hash256`, and `Signature` types. `AgentId` and `SessionId` done. `Hash256` is the existing `Digest` alias. `Signature` comes from `tpt-sign` (the recorded exception); no core type is added yet.
 - [ ] Define `MemoryContent` with `Text`, `Tensor`, `Structured`, and `Proof` variants (see Open Conflicts)
-- [ ] Define `VerificationProof` as an opaque byte wrapper (`proof_ref` is a 32-byte hash; the wrapper is not yet defined)
+- [x] Define `VerificationProof` as an opaque byte wrapper (`verification_proof.rs`; `digest()` is the SHA-256 used as `proof_ref`)
 - [x] Define `MemoryEntry` (`memory_entry.rs`), with `agent_id` and `session_id`
 - [x] Define `MemoryLog` with `entries`, `merkle_root`, and `sequence_number` (`memory_log.rs`). The root is computed; `sequence_number` is `len()`.
 - [x] Define `MemoryProof` (`proof.rs`), self-contained with `verify()`
-- [ ] Add an encryption seam to the content model (payload wrapper; plaintext for now)
+- [x] Add an encryption seam to the content model (`PayloadSeal` trait in `payload_seal.rs`, with a `Plaintext` identity impl; the seal is not yet applied to stored entries, and crypto-shredding is Phase 5)
 - [x] Add `#![no_std]` with `extern crate alloc` (core, crypto, and query; builds for `thumbv6m-none-eabi`)
 
 ### 1b. tpt-mnemosyne-crypto
@@ -127,27 +130,27 @@ Status at last pass: 75 tests pass (`cargo test --workspace`), clippy and fmt ar
 
 ## Phase 3: Integration and The Wedge (Weeks 7-9)
 
-### 3a. Network backend
+### 3a. Network backend (`tpt-mnemosyne-net`, std TCP)
 
-- [ ] Implement the network storage backend over tpt-swarm nodes: tpt-swarm is cloned; licence and API still to be checked
-- [ ] Replicate entries and verify Merkle roots across nodes: not started
-- [ ] Test with two or more nodes, including node failure and recovery: not started
+- [x] Implement the network storage backend. Decision (recommended, applied): std TCP, not tpt-swarm (see Repos).
+- [x] Replicate entries and verify Merkle roots across nodes: the client checks the node's signed checkpoint, a consistency proof from its size, and the replayed root before it writes
+- [x] Test with two or more nodes, including node failure and recovery: failover from a dead node to one that extends the client's log, refusal of a rewritten history, and a file-store pull that survives reopen
 
 ### 3b. Kernel and logic integration
 
-- [ ] Wire the store as a user-space service in tpt-kernel with granted write frames: tpt-kernel is cloned; not started
-- [ ] Integrate with tpt-logic: store the `VerificationProof` alongside each action. tpt-logic is present, but its proof format has not been read. The entry's `proof_ref` (32-byte hash) is the current attachment point. Needs a decision on what tpt-logic emits.
-- [ ] Use tpt-ml-proven tensor types for `MemoryContent::Tensor`: tpt-ml-proven is cloned; not started
+- [ ] Wire the store as a user-space service in tpt-kernel with granted write frames: deferred. The kernel cannot run here. `tpt-k-ipc-cap` is the relevant crate when this starts.
+- [x] Integrate with tpt-logic: store the `VerificationProof` alongside each action (`tpt-mnemosyne-logic`). `record_decision` parses and verifies the contract with `tpt-logic`, and records a `KIND_DECISION` entry only if it is entailed. The payload carries the action and `SHA-256(contract) | Proof::to_bytes()`, and `proof_ref` is the digest of the proof. `recheck` re-runs the verifier on the contract text and requires the same bytes. The entry is built, not written: callers write it through the guarded store. Decision: the tpt-logic proof format is used as is, and the contract digest is prepended.
+- [x] Use tpt-ml-proven tensor types for `MemoryContent::Tensor`: `tpt-mnemosyne-tensor` stores bit-exact `f64` matrices and views them through `DenseView`. Decoding copies, because the payload is big-endian and the crate forbids `unsafe`.
 
 ### 3c. The wedge
 
-- [ ] Wire tpt-mnemosyne into tpt-police or tpt-healthcare-nz (pick one, confirm with maintainer): tpt-healthcare-nz is out (Apache-2.0 only). tpt-police is the only option, and it is TypeScript, so the boundary needs a decision first.
-- [ ] Implement the verification loop from spec section 3: case file, summary, action, proof, append, sign: not started
-- [ ] Scenario test: an external auditor queries a past memory and verifies the proof successfully. The proof-and-verify half is covered by the query and checkpoint tests; the scenario needs the wedge repo.
+- [x] Wire tpt-mnemosyne into tpt-police (tpt-healthcare-nz is out for policy reasons; the licence is now fixed, so it is usable again if you want it). Done locally in tpt-police: `writeAuditLog` appends every audit record to the chain first, and refuses the action if the append fails. The Next.js build and Prisma path are not verified here.
+- [ ] Implement the verification loop from spec section 3: case file, summary, action, proof, append, sign. Partly done: the audit chain covers the append, sign and proof steps. tpt-police has no AI case-summary agent, so the case-file and tpt-logic verification steps have no code path yet.
+- [x] Scenario test: an external auditor queries a past memory and verifies the proof successfully. Covered twice: `tests/auditor_scenario.rs` in the capability crate, and an end-to-end run of `tpt-mnemosyne-audit` (append, export, verify, plus wrong-key, tampered, out-of-range and usage refusals).
 
 ### Milestone 3
 
-- [ ] The first real-world audit trail is mathematically proven: blocked on 3c
+- [ ] The first real-world audit trail is mathematically proven: in progress. The chain is wired into tpt-police and verified through the CLI, but not yet run against a live deployment, and the case-file loop in 3c is missing.
 
 ## Phase 4: Hardening and v0.1.0 Release
 

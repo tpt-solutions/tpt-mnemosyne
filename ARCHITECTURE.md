@@ -31,7 +31,13 @@ This is not a vector database. This is a cryptographic ledger for agent cognitio
 
 tpt-mnemosyne is a Cargo workspace consisting of four strictly bounded crates.
 
-> **Implementation note:** the workspace now has five crates. `tpt-mnemosyne-checkpoint` (signed checkpoints and audit bundles) was added beyond the four specified here. See `README.md`.
+> **Implementation notes (2026-12-08):**
+> - Edge storage: the file-based backend is self-contained. `tpt-crucible-alloy` (in the tpt-crucible repo) is a microcontroller partitioning and firmware generator with no storage API, so it is not a dependency.
+> - Signing: signatures come from `tpt-sign` (`ed25519-dalek`) as a recorded exception. Signing uses tpt-sign keys, not tpt-identity (a Go service). In-house Ed25519 is deferred.
+> - Each entry may carry an Ed25519 signature by its author's key over the SHA-256 of its other fields.
+> - Merkle: RFC 6962 split, as recorded in `todo.md`.
+>
+> **Implementation note:** the workspace now has six crates. `tpt-mnemosyne-checkpoint` (signed checkpoints and audit bundles) was added beyond the four specified here. See `README.md`.
 
 ### Crate 1: tpt-mnemosyne-core (the foundation)
 

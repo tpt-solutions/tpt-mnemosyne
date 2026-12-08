@@ -34,10 +34,14 @@ extern crate alloc;
 
 pub mod memory_entry;
 pub mod memory_log;
+pub mod payload_seal;
 pub mod proof;
+pub mod verification_proof;
 
 pub use memory_entry::{
     AgentId, MemoryEntry, SessionId, KIND_DECISION, KIND_NOTE, KIND_REVOCATION,
 };
 pub use memory_log::MemoryLog;
+pub use payload_seal::{PayloadSeal, Plaintext};
 pub use proof::MemoryProof;
+pub use verification_proof::VerificationProof;

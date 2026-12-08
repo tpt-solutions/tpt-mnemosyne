@@ -15,6 +15,11 @@ Part of the [tpt-singularity](../tpt-singularity/README.md) stack (Layer 2). Spe
 | `tpt-mnemosyne-store` | The `Store` trait (`write()` only), in-memory and file backends: fsync on every write, torn-tail recovery, corruption detection | Implemented, tested (uses std) |
 | `tpt-mnemosyne-checkpoint` | Ed25519-signed checkpoints over `(size, root)`, through `tpt-sign`. Audit export and import | Implemented, tested. Depends on `tpt-sign` and `tpt-primitives` |
 | `tpt-mnemosyne-query` | Agent-scoped queries that return `MemoryProof`s, a standalone proof verifier, and agent context built only from verified entries inside a seal | Implemented, tested. No dependencies beyond the core crates |
+| `tpt-mnemosyne-capability` | Signed, delegable capability tokens (`tpt-sign` keys), per-entry signing, and a `GuardedStore` that refuses unauthorised writes | Implemented, tested |
+| `tpt-mnemosyne-net` | Log replication over TCP. A client checks the node's signed checkpoint, a consistency proof, and the replayed root before it writes | Implemented, tested |
+| `tpt-mnemosyne-tensor` | Bit-exact `f64` matrix entries, viewed through `tpt-ml-proven-core`'s `DenseView` | Implemented, tested |
+| `tpt-mnemosyne-audit` | Command-line audit log: `append` a signed entry, `export` a sealed bundle, `verify` an entry with only a trusted key | Implemented, tested end to end |
+| `tpt-mnemosyne-logic` | Records an action as a decision only when its `tpt-logic` contract is entailed; stores the proof with it and can recheck it from the contract text | Implemented, tested |
 
 ## Guarantees
 
@@ -66,7 +71,7 @@ For persistence, open a `tpt_mnemosyne_store::FileStore` and call `write()`. Eac
 ## Test
 
 ```
-cargo test --workspace          # 64 tests
+cargo test --workspace          # 110 tests
 cargo clippy --workspace --all-targets -- -D warnings
 cargo deny check licenses       # uses deny.toml (same policy as tpt-singularity)
 ```

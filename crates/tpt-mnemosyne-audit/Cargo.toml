@@ -1,0 +1,25 @@
+[package]
+name = "tpt-mnemosyne-audit"
+description = "Command-line audit log for tpt-mnemosyne: append signed entries, export sealed bundles, and verify an entry from a bundle with a trusted key."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "tpt-mnemosyne-audit"
+path = "src/main.rs"
+
+[dependencies]
+tpt-mnemosyne-core = { path = "../tpt-mnemosyne-core" }
+tpt-mnemosyne-query = { path = "../tpt-mnemosyne-query" }
+tpt-mnemosyne-checkpoint = { path = "../tpt-mnemosyne-checkpoint" }
+tpt-mnemosyne-store = { path = "../tpt-mnemosyne-store" }
+tpt-mnemosyne-capability = { path = "../tpt-mnemosyne-capability" }
+tpt-sign = { path = "../../../tpt-primitives/crates/tpt-sign" }
+
+[lints]
+workspace = true

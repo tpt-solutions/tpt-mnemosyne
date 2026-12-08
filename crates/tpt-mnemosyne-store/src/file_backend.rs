@@ -150,6 +150,19 @@ impl FileStore {
     }
 }
 
+impl crate::Store for FileStore {
+    type Error = StoreError;
+
+    fn write(&mut self, entry: MemoryEntry) -> Result<u64, StoreError> {
+        // The inherent method takes precedence here, so this is the durable write.
+        FileStore::write(self, entry)
+    }
+
+    fn log(&self) -> &MemoryLog {
+        FileStore::log(self)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
